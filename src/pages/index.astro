@@ -35,15 +35,19 @@ const latestPosts = (await getCollection('blog', ({ data }) => !data.draft))
     </div>
   </section>
 
-  <section class="section-block">
-    <div class="section-header">
-      <h2>ML Projects</h2>
-      <a class="section-link" href="/projects/">All projects →</a>
-    </div>
-    <div class="projects-grid">
-      {projectsToShow.map((project) => <ProjectCard project={project} />)}
-    </div>
-  </section>
+  {
+    projectsToShow.length > 0 && (
+      <section class="section-block">
+        <div class="section-header">
+          <h2>ML Projects</h2>
+          <a class="section-link" href="/projects/">All projects →</a>
+        </div>
+        <div class="projects-grid">
+          {projectsToShow.map((project) => <ProjectCard project={project} />)}
+        </div>
+      </section>
+    )
+  }
 
   <section class="section-block">
     <div class="section-header">

@@ -20,16 +20,26 @@ const projects = (await getCollection('projects', ({ data }) => !data.draft)).so
     </p>
   </header>
 
-  <div class="filter-bar" role="group" aria-label="Filter projects by status">
-    <button class="filter-pill active" type="button" data-filter="all">All ({projects.length})</button>
-    <button class="filter-pill" type="button" data-filter="completed">Completed</button>
-    <button class="filter-pill" type="button" data-filter="in-progress">In Progress</button>
-    <button class="filter-pill" type="button" data-filter="learning">Learning</button>
-  </div>
+  {
+    projects.length > 0 ? (
+      <>
+        <div class="filter-bar" role="group" aria-label="Filter projects by status">
+          <button class="filter-pill active" type="button" data-filter="all">
+            All ({projects.length})
+          </button>
+          <button class="filter-pill" type="button" data-filter="completed">Completed</button>
+          <button class="filter-pill" type="button" data-filter="in-progress">In Progress</button>
+          <button class="filter-pill" type="button" data-filter="learning">Learning</button>
+        </div>
 
-  <div class="projects-grid" id="projects-grid">
-    {projects.map((project) => <ProjectCard project={project} />)}
-  </div>
+        <div class="projects-grid" id="projects-grid">
+          {projects.map((project) => <ProjectCard project={project} />)}
+        </div>
+      </>
+    ) : (
+      <p style="color: var(--text-muted);">No projects published yet—check back soon.</p>
+    )
+  }
 
   <script is:inline>
     (() => {
