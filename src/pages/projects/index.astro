@@ -8,16 +8,10 @@ const projects = (await getCollection('projects', ({ data }) => !data.draft)).so
 );
 ---
 
-<BaseLayout
-  title="ML Projects — Bruno Mello"
-  description="Machine learning projects, implementations from scratch, and experiments by Bruno Mello."
->
+<BaseLayout title="Projects — Bruno Mello" description="Projects — bruno-mello.com">
   <header class="page-header">
-    <h1>ML Projects</h1>
-    <p>
-      Hands-on implementations, paper reproductions, and experiments I'm building while deepening
-      my machine learning fundamentals.
-    </p>
+    <h1>Projects</h1>
+    <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>
   </header>
 
   {
@@ -37,7 +31,10 @@ const projects = (await getCollection('projects', ({ data }) => !data.draft)).so
         </div>
       </>
     ) : (
-      <p style="color: var(--text-muted);">No projects published yet—check back soon.</p>
+      <p style="color: var(--text-muted);">
+        Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt
+        ut labore et dolore magna aliqua.
+      </p>
     )
   }
 

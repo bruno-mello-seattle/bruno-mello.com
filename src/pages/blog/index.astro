@@ -10,16 +10,10 @@ const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
 const allTags = Array.from(new Set(posts.flatMap((p) => p.data.tags))).sort();
 ---
 
-<BaseLayout
-  title="Blog — Bruno Mello"
-  description="Technical notes on machine learning, math, engineering, and building projects from scratch."
->
+<BaseLayout title="Blog — Bruno Mello" description="Blog — bruno-mello.com">
   <header class="page-header">
     <h1>Blog</h1>
-    <p>
-      Notes on machine learning concepts, implementation takeaways, math derivations, and lessons
-      learned while building projects.
-    </p>
+    <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>
   </header>
 
   {
@@ -37,35 +31,44 @@ const allTags = Array.from(new Set(posts.flatMap((p) => p.data.tags))).sort();
     )
   }
 
-  <ul class="post-list" id="post-list">
-    {
-      posts.map((post) => (
-        <li
-          class="post-item"
-          data-tags={post.data.tags.map((t) => t.toLowerCase()).join(',')}
-        >
-          <div class="post-item-header">
-            <h2 class="post-item-title">
-              <a href={`/blog/${post.id}/`}>{post.data.title}</a>
-            </h2>
-            <div class="post-meta">
-              <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
-              <span>·</span>
-              <span>{estimateReadingTime(post.body)}</span>
+  {
+    posts.length > 0 ? (
+      <ul class="post-list" id="post-list">
+        {posts.map((post) => (
+          <li
+            class="post-item"
+            data-tags={post.data.tags.map((t) => t.toLowerCase()).join(',')}
+          >
+            <div class="post-item-header">
+              <h2 class="post-item-title">
+                <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+              </h2>
+              <div class="post-meta">
+                <time datetime={post.data.pubDate.toISOString()}>
+                  {formatDate(post.data.pubDate)}
+                </time>
+                <span>·</span>
+                <span>{estimateReadingTime(post.body)}</span>
+              </div>
             </div>
-          </div>
-          <p class="post-excerpt">{post.data.description}</p>
-          {post.data.tags.length > 0 && (
-            <div class="tag-list">
-              {post.data.tags.map((tag) => (
-                <span class="tag">#{tag}</span>
-              ))}
-            </div>
-          )}
-        </li>
-      ))
-    }
-  </ul>
+            <p class="post-excerpt">{post.data.description}</p>
+            {post.data.tags.length > 0 && (
+              <div class="tag-list">
+                {post.data.tags.map((tag) => (
+                  <span class="tag">#{tag}</span>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p style="color: var(--text-muted);">
+        Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt
+        ut labore et dolore magna aliqua.
+      </p>
+    )
+  }
 
   <script is:inline>
     (() => {

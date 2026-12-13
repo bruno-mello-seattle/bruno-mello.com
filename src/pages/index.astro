@@ -16,19 +16,16 @@ const latestPosts = (await getCollection('blog', ({ data }) => !data.draft))
 ---
 
 <BaseLayout
-  title="Bruno Mello — Data Engineer in Seattle"
-  description="Data engineer in Seattle interested in chess, history, and aviation. Machine learning projects and technical notes."
+  title="Bruno Mello"
+  description="Data engineer in Seattle interested in chess, history, and aviation."
 >
   <section class="hero">
     <span class="eyebrow">Seattle, WA · bruno-mello.com</span>
     <h1>Bruno Mello</h1>
-    <p class="hero-lead">
-      Data engineer in Seattle interested in chess, history, and aviation. I use this site to
-      showcase machine learning projects as I learn and share notes along the way.
-    </p>
+    <p class="hero-lead">Data engineer in Seattle interested in chess, history, and aviation.</p>
     <div class="hero-actions">
-      <a class="btn btn-primary" href="/projects/">Explore ML Projects</a>
-      <a class="btn" href="/blog/">Read the Blog</a>
+      <a class="btn btn-primary" href="/projects/">Projects</a>
+      <a class="btn" href="/blog/">Blog</a>
       <a class="btn" href="https://github.com/bruno-mello-seattle" target="_blank" rel="noreferrer">
         GitHub ↗
       </a>
@@ -39,7 +36,7 @@ const latestPosts = (await getCollection('blog', ({ data }) => !data.draft))
     projectsToShow.length > 0 && (
       <section class="section-block">
         <div class="section-header">
-          <h2>ML Projects</h2>
+          <h2>Projects</h2>
           <a class="section-link" href="/projects/">All projects →</a>
         </div>
         <div class="projects-grid">
@@ -51,34 +48,43 @@ const latestPosts = (await getCollection('blog', ({ data }) => !data.draft))
 
   <section class="section-block">
     <div class="section-header">
-      <h2>Latest Writing</h2>
+      <h2>Blog</h2>
       <a class="section-link" href="/blog/">All posts →</a>
     </div>
-    <ul class="post-list">
-      {
-        latestPosts.map((post) => (
-          <li class="post-item">
-            <div class="post-item-header">
-              <h3 class="post-item-title">
-                <a href={`/blog/${post.id}/`}>{post.data.title}</a>
-              </h3>
-              <div class="post-meta">
-                <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
-                <span>·</span>
-                <span>{estimateReadingTime(post.body)}</span>
+    {
+      latestPosts.length > 0 ? (
+        <ul class="post-list">
+          {latestPosts.map((post) => (
+            <li class="post-item">
+              <div class="post-item-header">
+                <h3 class="post-item-title">
+                  <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+                </h3>
+                <div class="post-meta">
+                  <time datetime={post.data.pubDate.toISOString()}>
+                    {formatDate(post.data.pubDate)}
+                  </time>
+                  <span>·</span>
+                  <span>{estimateReadingTime(post.body)}</span>
+                </div>
               </div>
-            </div>
-            <p class="post-excerpt">{post.data.description}</p>
-            {post.data.tags.length > 0 && (
-              <div class="tag-list">
-                {post.data.tags.map((tag) => (
-                  <span class="tag">#{tag}</span>
-                ))}
-              </div>
-            )}
-          </li>
-        ))
-      }
-    </ul>
+              <p class="post-excerpt">{post.data.description}</p>
+              {post.data.tags.length > 0 && (
+                <div class="tag-list">
+                  {post.data.tags.map((tag) => (
+                    <span class="tag">#{tag}</span>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p style="color: var(--text-muted);">
+          Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt
+          ut labore et dolore magna aliqua.
+        </p>
+      )
+    }
   </section>
 </BaseLayout>

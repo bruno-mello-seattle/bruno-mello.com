@@ -7,8 +7,8 @@ export async function GET(context) {
   );
 
   return rss({
-    title: 'Bruno Mello — ML Projects & Notes',
-    description: 'Machine learning projects, experiments, and technical notes by Bruno Mello.',
+    title: 'Bruno Mello',
+    description: 'bruno-mello.com',
     site: context.site,
     items: posts.map((post) => ({
       title: post.data.title,
