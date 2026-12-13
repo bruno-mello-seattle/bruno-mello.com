@@ -1,0 +1,46 @@
+---
+title: "Hello, World — Notes on Learning ML in Public"
+description: "Why I set up bruno-mello.com, what I plan to build, and a quick sanity check that code highlighting and LaTeX math render cleanly."
+pubDate: 2026-12-12
+tags: ["meta", "ml", "transformers"]
+---
+
+Welcome to **bruno-mello.com**. I'm using this site as a lab notebook while I learn machine learning by building projects from scratch and writing down what clicks along the way.
+
+## Why build & write in public?
+
+Reading papers and watching lectures feels productive, but nothing forces clarity like writing code from scratch and explaining the math in plain English. Every project here will pair:
+
+1. A small, reproducible implementation (typically in Python / PyTorch).
+2. A writeup covering the intuition, equations, training curves, and failure modes.
+
+## Sanity Check: Math & Code
+
+Since ML notes rely heavily on equations and PyTorch snippets, this site supports LaTeX math via KaTeX and syntax highlighting via Shiki.
+
+For example, scaled dot-product attention computes a weighted sum over values $V$ using queries $Q$ and keys $K$ of dimension $d_k$:
+
+$$
+\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V
+$$
+
+Dividing by $\sqrt{d_k}$ keeps the dot-product variance near $1$ so the softmax doesn't saturate into tiny gradients. In PyTorch, the core operation is just a few lines:
+
+```python
+import math
+import torch
+import torch.nn.functional as F
+
+
+def scaled_dot_product_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, mask=None):
+    d_k = q.size(-1)
+    scores = (q @ k.transpose(-2, -1)) / math.sqrt(d_k)
+    if mask is not None:
+        scores = scores.masked_fill(mask == 0, float("-inf"))
+    weights = F.softmax(scores, dim=-1)
+    return weights @ v, weights
+```
+
+## What's next
+
+First up: building a minimal autograd engine and working toward a small decoder-only transformer trained from scratch. Stay tuned—or edit this starter post in `src/content/blog/welcome-ml-notes.mdx` whenever you're ready.

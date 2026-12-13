@@ -1,0 +1,80 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { estimateReadingTime, formatDate } from '../utils/format';
+
+const allProjects = (await getCollection('projects', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+);
+const featuredProjects = allProjects.filter((p) => p.data.featured).slice(0, 4);
+const projectsToShow = featuredProjects.length > 0 ? featuredProjects : allProjects.slice(0, 4);
+
+const latestPosts = (await getCollection('blog', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  .slice(0, 5);
+---
+
+<BaseLayout
+  title="Bruno Mello — ML Projects & Technical Notes"
+  description="Machine learning projects, experiments from scratch, and technical blogging by Bruno Mello."
+>
+  <section class="hero">
+    <span class="eyebrow">bruno-mello.com · ML Lab & Blog</span>
+    <h1>Learning machine learning in public, one implementation at a time.</h1>
+    <p class="hero-lead">
+      Hi, I'm Bruno Mello. This is my notebook for building ML systems from first principles,
+      running experiments, and writing clear notes on what actually works (and what breaks).
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="/projects/">Explore ML Projects</a>
+      <a class="btn" href="/blog/">Read the Blog</a>
+      <a class="btn" href="https://github.com/bruno-mello-seattle" target="_blank" rel="noreferrer">
+        GitHub ↗
+      </a>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="section-header">
+      <h2>ML Projects</h2>
+      <a class="section-link" href="/projects/">All projects →</a>
+    </div>
+    <div class="projects-grid">
+      {projectsToShow.map((project) => <ProjectCard project={project} />)}
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="section-header">
+      <h2>Latest Writing</h2>
+      <a class="section-link" href="/blog/">All posts →</a>
+    </div>
+    <ul class="post-list">
+      {
+        latestPosts.map((post) => (
+          <li class="post-item">
+            <div class="post-item-header">
+              <h3 class="post-item-title">
+                <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+              </h3>
+              <div class="post-meta">
+                <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
+                <span>·</span>
+                <span>{estimateReadingTime(post.body)}</span>
+              </div>
+            </div>
+            <p class="post-excerpt">{post.data.description}</p>
+            {post.data.tags.length > 0 && (
+              <div class="tag-list">
+                {post.data.tags.map((tag) => (
+                  <span class="tag">#{tag}</span>
+                ))}
+              </div>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>

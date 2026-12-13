@@ -1,0 +1,87 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { estimateReadingTime, formatDate } from '../../utils/format';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+const allTags = Array.from(new Set(posts.flatMap((p) => p.data.tags))).sort();
+---
+
+<BaseLayout
+  title="Blog — Bruno Mello"
+  description="Technical notes on machine learning, math, engineering, and building projects from scratch."
+>
+  <header class="page-header">
+    <h1>Blog</h1>
+    <p>
+      Notes on machine learning concepts, implementation takeaways, math derivations, and lessons
+      learned while building projects.
+    </p>
+  </header>
+
+  {
+    allTags.length > 0 && (
+      <div class="filter-bar" role="group" aria-label="Filter posts by tag">
+        <button class="filter-pill active" type="button" data-tag="all">
+          All ({posts.length})
+        </button>
+        {allTags.map((tag) => (
+          <button class="filter-pill" type="button" data-tag={tag.toLowerCase()}>
+            #{tag}
+          </button>
+        ))}
+      </div>
+    )
+  }
+
+  <ul class="post-list" id="post-list">
+    {
+      posts.map((post) => (
+        <li
+          class="post-item"
+          data-tags={post.data.tags.map((t) => t.toLowerCase()).join(',')}
+        >
+          <div class="post-item-header">
+            <h2 class="post-item-title">
+              <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+            </h2>
+            <div class="post-meta">
+              <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
+              <span>·</span>
+              <span>{estimateReadingTime(post.body)}</span>
+            </div>
+          </div>
+          <p class="post-excerpt">{post.data.description}</p>
+          {post.data.tags.length > 0 && (
+            <div class="tag-list">
+              {post.data.tags.map((tag) => (
+                <span class="tag">#{tag}</span>
+              ))}
+            </div>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+
+  <script is:inline>
+    (() => {
+      const buttons = document.querySelectorAll('.filter-pill');
+      const items = document.querySelectorAll('#post-list .post-item');
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const selected = btn.getAttribute('data-tag');
+          buttons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          items.forEach((item) => {
+            const tags = (item.getAttribute('data-tags') || '').split(',').filter(Boolean);
+            item.style.display = selected === 'all' || tags.includes(selected) ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>
+</BaseLayout>
