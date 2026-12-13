@@ -24,7 +24,7 @@ const latestPosts = (await getCollection('blog', ({ data }) => !data.draft))
     <h1>Bruno Mello</h1>
     <p class="hero-lead">Data engineer in Seattle interested in chess, history, and aviation.</p>
     <div class="hero-actions">
-      <a class="btn btn-primary" href="/projects/">Projects</a>
+      <a class="btn btn-primary" href="/professional/">Professional</a>
       <a class="btn" href="/blog/">Blog</a>
       <a class="btn" href="https://github.com/bruno-mello-seattle" target="_blank" rel="noreferrer">
         GitHub ↗
@@ -36,8 +36,8 @@ const latestPosts = (await getCollection('blog', ({ data }) => !data.draft))
     projectsToShow.length > 0 && (
       <section class="section-block">
         <div class="section-header">
-          <h2>Projects</h2>
-          <a class="section-link" href="/projects/">All projects →</a>
+          <h2>Professional</h2>
+          <a class="section-link" href="/professional/">All →</a>
         </div>
         <div class="projects-grid">
           {projectsToShow.map((project) => <ProjectCard project={project} />)}

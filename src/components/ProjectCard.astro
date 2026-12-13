@@ -17,7 +17,7 @@ const { title, summary, date, status, tags, repoUrl, demoUrl, highlight } = proj
   </div>
 
   <h3 class="project-title">
-    <a href={`/projects/${project.id}/`}>{title}</a>
+    <a href={`/professional/${project.id}/`}>{title}</a>
   </h3>
 
   <p class="project-summary">{summary}</p>
@@ -35,7 +35,7 @@ const { title, summary, date, status, tags, repoUrl, demoUrl, highlight } = proj
   }
 
   <div class="project-footer">
-    <a href={`/projects/${project.id}/`}>Read writeup →</a>
+    <a href={`/professional/${project.id}/`}>Read more →</a>
     <div class="project-links">
       {
         repoUrl && (
