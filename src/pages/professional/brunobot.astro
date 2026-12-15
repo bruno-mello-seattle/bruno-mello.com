@@ -537,6 +537,20 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       color: var(--text);
       word-break: break-word;
     }
+    .bb-sq.drag-over {
+      box-shadow: inset 0 0 0 3px rgba(20, 85, 30, 0.65);
+    }
+    .bb-piece.dragging-src {
+      opacity: 0.25;
+    }
+    .bb-drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+      will-change: left, top;
+    }
   </style>
 
   <script>
@@ -708,6 +722,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 
           const sq = document.createElement('div');
           sq.className = 'bb-sq ' + (isLight ? 'light' : 'dark');
+          sq.dataset.sq = sqName;
           if (lastMove && (sqName === lastMove.from || sqName === lastMove.to)) sq.classList.add('last');
           if (sqName === selectedSq) sq.classList.add('sel');
           if (sqName === checkSq) sq.classList.add('in-check');
@@ -731,6 +746,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
             img.className = 'bb-piece';
             img.src = `/pieces/${PIECE_SVG[piece.color + piece.type]}.svg`;
             img.alt = piece.color + piece.type;
+            img.draggable = false;
+            if (dragState && dragState.isDragging && dragState.fromSq === sqName) {
+              img.classList.add('dragging-src');
+            }
             sq.appendChild(img);
           }
 
@@ -740,7 +759,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
             sq.appendChild(ind);
           }
 
-          sq.addEventListener('click', () => onSquareClick(sqName));
           boardEl.appendChild(sq);
         }
       }
@@ -781,31 +799,166 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       }
     }
 
-    function onSquareClick(sqName: string) {
-      if (!engine.isReady || thinking || chess.isGameOver() || chess.turn() !== playerColor) return;
+    function tryMove(from: string, to: string): boolean {
+      const matching = chess
+        .moves({ square: from as any, verbose: true })
+        .filter((m) => m.to === to);
+      if (matching.length === 0) return false;
+      if (matching.some((m) => m.promotion)) {
+        showPromoDialog(from, to);
+      } else {
+        commitUserMove(from, to);
+      }
+      return true;
+    }
 
-      if (selectedSq) {
-        const matching = chess
-          .moves({ square: selectedSq as any, verbose: true })
-          .filter((m) => m.to === sqName);
-        if (matching.length > 0) {
-          if (matching.some((m) => m.promotion)) {
-            showPromoDialog(selectedSq, sqName);
-          } else {
-            commitUserMove(selectedSq, sqName);
-          }
-          return;
-        }
+    function squareFromPoint(clientX: number, clientY: number): string | null {
+      const rect = boardEl.getBoundingClientRect();
+      if (
+        clientX < rect.left ||
+        clientX >= rect.right ||
+        clientY < rect.top ||
+        clientY >= rect.bottom
+      ) {
+        return null;
+      }
+      const vc = Math.min(7, Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * 8)));
+      const vr = Math.min(7, Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * 8)));
+      const flipped = playerColor === 'b';
+      const r = flipped ? 7 - vr : vr;
+      const c = flipped ? 7 - vc : vc;
+      return FILES[c] + String(8 - r);
+    }
+
+    interface DragState {
+      fromSq: string;
+      pieceKey: string;
+      startX: number;
+      startY: number;
+      wasAlreadySelected: boolean;
+      isDragging: boolean;
+      ghost: HTMLImageElement | null;
+      hoverSq: string | null;
+      pointerId: number;
+    }
+
+    let dragState: DragState | null = null;
+
+    function clearDragHover() {
+      if (dragState?.hoverSq) {
+        const prev = boardEl.querySelector(`.bb-sq[data-sq="${dragState.hoverSq}"]`);
+        prev?.classList.remove('drag-over');
+        dragState.hoverSq = null;
+      }
+    }
+
+    function cleanupDrag() {
+      clearDragHover();
+      if (dragState?.ghost) {
+        dragState.ghost.remove();
+      }
+      dragState = null;
+    }
+
+    boardEl.addEventListener('pointerdown', (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (!engine.isReady || thinking || chess.isGameOver() || chess.turn() !== playerColor) return;
+      if (!promoOverlay.hidden) return;
+
+      const sqName = squareFromPoint(e.clientX, e.clientY);
+      if (!sqName) return;
+
+      // If a piece is already selected and user clicks a legal target square, move immediately
+      if (selectedSq && selectedSq !== sqName && tryMove(selectedSq, sqName)) {
+        return;
       }
 
       const p = chess.get(sqName as any);
       if (p && p.color === playerColor) {
-        selectedSq = selectedSq === sqName ? null : sqName;
+        e.preventDefault();
+        const wasAlreadySelected = selectedSq === sqName;
+        selectedSq = sqName;
+        dragState = {
+          fromSq: sqName,
+          pieceKey: PIECE_SVG[p.color + p.type],
+          startX: e.clientX,
+          startY: e.clientY,
+          wasAlreadySelected,
+          isDragging: false,
+          ghost: null,
+          hoverSq: null,
+          pointerId: e.pointerId,
+        };
+        renderBoard();
       } else {
         selectedSq = null;
+        renderBoard();
       }
-      renderBoard();
+    });
+
+    window.addEventListener('pointermove', (e: PointerEvent) => {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+
+      const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+      if (!dragState.isDragging && dist > 4) {
+        dragState.isDragging = true;
+        const sqSize = boardEl.getBoundingClientRect().width / 8;
+        const ghost = document.createElement('img');
+        ghost.src = `/pieces/${dragState.pieceKey}.svg`;
+        ghost.className = 'bb-drag-ghost';
+        ghost.style.width = `${sqSize * 1.08}px`;
+        ghost.style.height = `${sqSize * 1.08}px`;
+        document.body.appendChild(ghost);
+        dragState.ghost = ghost;
+
+        const srcImg = boardEl.querySelector(`.bb-sq[data-sq="${dragState.fromSq}"] .bb-piece`);
+        srcImg?.classList.add('dragging-src');
+      }
+
+      if (dragState.isDragging && dragState.ghost) {
+        dragState.ghost.style.left = `${e.clientX}px`;
+        dragState.ghost.style.top = `${e.clientY}px`;
+        const overSq = squareFromPoint(e.clientX, e.clientY);
+        if (overSq !== dragState.hoverSq) {
+          clearDragHover();
+          if (overSq && overSq !== dragState.fromSq) {
+            const el = boardEl.querySelector(`.bb-sq[data-sq="${overSq}"]`);
+            el?.classList.add('drag-over');
+            dragState.hoverSq = overSq;
+          }
+        }
+      }
+    });
+
+    function finishDrag(e: PointerEvent, cancelled: boolean) {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const ds = dragState;
+      cleanupDrag();
+
+      if (cancelled) {
+        renderBoard();
+        return;
+      }
+
+      const dropSq = squareFromPoint(e.clientX, e.clientY);
+      if (ds.isDragging) {
+        if (dropSq && dropSq !== ds.fromSq && tryMove(ds.fromSq, dropSq)) {
+          return;
+        }
+        // Dropped back on origin or illegal square -> keep selected if on origin, clear otherwise
+        selectedSq = dropSq === ds.fromSq ? ds.fromSq : null;
+        renderBoard();
+      } else {
+        // Plain click without dragging: toggle off if user clicked an already-selected piece
+        if (ds.wasAlreadySelected && dropSq === ds.fromSq) {
+          selectedSq = null;
+          renderBoard();
+        }
+      }
     }
+
+    window.addEventListener('pointerup', (e: PointerEvent) => finishDrag(e, false));
+    window.addEventListener('pointercancel', (e: PointerEvent) => finishDrag(e, true));
 
     async function triggerBotMove() {
       if (!engine.isReady || chess.isGameOver() || chess.turn() === playerColor) return;
