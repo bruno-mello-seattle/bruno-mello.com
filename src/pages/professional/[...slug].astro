@@ -4,7 +4,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { formatDate, statusLabels } from '../../utils/format';
 
 export async function getStaticPaths() {
-  const projects = await getCollection('projects', ({ data }) => !data.draft);
+  const projects = await getCollection(
+    'projects',
+    ({ id, data }) => !data.draft && id !== 'brunobot'
+  );
   return projects.map((project) => ({
     params: { slug: project.id },
     props: { project },

@@ -14,7 +14,9 @@
     "@astrojs/rss": "^4.0.9",
     "@astrojs/sitemap": "^3.2.1",
     "astro": "^5.1.0",
+    "chess.js": "^1.4.0",
     "katex": "^0.16.21",
+    "onnxruntime-web": "^1.31.1",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0"
   },

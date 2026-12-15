@@ -1,0 +1,913 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="BrunoBot — Bruno Mello"
+  description="Play against BrunoBot, an in-browser 42M-parameter chess Transformer with Elo conditioning and MCTS running via ONNX Runtime Web."
+>
+  <a class="back-link" href="/professional/">← All projects</a>
+
+  <header class="bb-header">
+    <div class="bb-title-row">
+      <h1>BrunoBot</h1>
+      <span class="status-badge status-completed">In-Browser · ONNX INT8</span>
+    </div>
+    <p class="bb-sub">
+      42.2M-parameter chess Transformer pretrained on 20M Lichess positions (1200–2400 Elo, AdaLN-Zero
+      conditioning + WDL value head) and fine-tuned on Chess.com Rapid games. Runs 100% locally in
+      your browser via ONNX Runtime Web (42.7 MB download, cached after first load).
+    </p>
+  </header>
+
+  <div class="bb-loader" id="bbLoader">
+    <div class="bb-loader-top">
+      <span id="bbLoadText">Loading BrunoBot model (42.7 MB, cached in browser)…</span>
+      <span id="bbLoadPct" class="mono">0%</span>
+    </div>
+    <div class="bb-progress-track">
+      <div class="bb-progress-fill" id="bbLoadBar" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <div class="bb-layout">
+    <div class="bb-board-col">
+      <div class="bb-player-bar">
+        <span id="topName">BrunoBot</span>
+        <span class="bb-tag mono" id="topTag">Black</span>
+      </div>
+
+      <div class="bb-board-row">
+        <div class="bb-eval-bar" title="Model WDL evaluation (White perspective)">
+          <div class="bb-eval-top" id="evalTop" style="height: 50%"></div>
+          <div class="bb-eval-bot" id="evalBot"></div>
+          <div class="bb-eval-mid"></div>
+          <span class="bb-eval-lbl top" id="evalTopLbl"></span>
+          <span class="bb-eval-lbl bot" id="evalBotLbl">50%</span>
+        </div>
+        <div class="bb-board-holder">
+          <div class="bb-board-wrap">
+            <div class="bb-board" id="board"></div>
+            <div class="bb-promo-overlay" id="promoOverlay" hidden>
+              <div class="bb-promo-modal" id="promoModal"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bb-player-bar">
+        <span id="botName">You</span>
+        <span class="bb-tag mono" id="botTag">White</span>
+      </div>
+    </div>
+
+    <aside class="bb-sidebar">
+      <div class="bb-card">
+        <div class="bb-status" id="gameStatus">Initializing engine…</div>
+        <div class="bb-btn-row">
+          <button type="button" class="bb-btn bb-btn-primary" id="btnNewWhite">Play White</button>
+          <button type="button" class="bb-btn" id="btnNewBlack">Play Black</button>
+          <button type="button" class="bb-btn" id="btnUndo">Undo</button>
+        </div>
+      </div>
+
+      <div class="bb-card">
+        <div class="bb-field">
+          <div class="bb-field-head">
+            <label for="eloSlider">Target Elo (Chess.com Rapid)</label>
+            <span class="mono" id="eloVal">1960</span>
+          </div>
+          <input id="eloSlider" type="range" min="1300" max="2100" step="20" value="1960" />
+        </div>
+
+        <div class="bb-field">
+          <div class="bb-field-head">
+            <label for="simSelect">Search Depth (MCTS Sims)</label>
+          </div>
+          <select id="simSelect">
+            <option value="0">0 sims — Raw policy (~0.15s)</option>
+            <option value="4" selected>4 sims — Quick check (~0.7s)</option>
+            <option value="8">8 sims — Fast lookahead (~1.4s)</option>
+            <option value="16">16 sims — Sharp (~2.5s)</option>
+          </select>
+        </div>
+
+        <label class="bb-chk">
+          <input type="checkbox" id="openVarChk" checked />
+          <span>Opening variety (first 6 plies)</span>
+        </label>
+      </div>
+
+      <div class="bb-card">
+        <div class="bb-sec-title">
+          <span>Model Top Candidates</span>
+          <span class="mono" id="latencyTxt"></span>
+        </div>
+        <div class="bb-topk" id="topkBox">
+          <span class="bb-muted">Make a move to see BrunoBot's candidate probabilities.</span>
+        </div>
+      </div>
+
+      <div class="bb-card">
+        <div class="bb-sec-title">
+          <span>Moves</span>
+          <button type="button" class="bb-link-btn" id="btnCopyPgn">Copy PGN</button>
+        </div>
+        <div class="bb-moves mono" id="movesBox">—</div>
+      </div>
+    </aside>
+  </div>
+
+  <style is:global>
+    .bb-header {
+      margin-bottom: 1.25rem;
+    }
+    .bb-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .bb-title-row h1 {
+      margin: 0;
+    }
+    .bb-sub {
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      margin: 0;
+    }
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .bb-loader {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .bb-loader.hidden {
+      display: none;
+    }
+    .bb-loader-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      margin-bottom: 0.5rem;
+      color: var(--text);
+    }
+    .bb-progress-track {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+    .bb-progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.15s ease;
+    }
+
+    .bb-layout {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) 290px;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .bb-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .bb-board-col {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .bb-player-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.45rem 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .bb-tag {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .bb-board-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .bb-eval-bar {
+      position: relative;
+      width: 24px;
+      flex-shrink: 0;
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #2f2d2a;
+      display: flex;
+      flex-direction: column;
+    }
+    .bb-eval-top {
+      width: 100%;
+      background: #2f2d2a;
+      transition: height 0.25s ease;
+    }
+    .bb-eval-bot {
+      width: 100%;
+      flex: 1;
+      background: #eceae4;
+    }
+    .bb-eval-mid {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: rgba(180, 120, 40, 0.55);
+      pointer-events: none;
+    }
+    .bb-eval-lbl {
+      position: absolute;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .bb-eval-lbl.top {
+      top: 3px;
+      color: #eceae4;
+    }
+    .bb-eval-lbl.bot {
+      bottom: 3px;
+      color: #1c1b18;
+    }
+
+    .bb-board-holder {
+      flex: 1;
+      min-width: 0;
+    }
+    .bb-board-wrap {
+      position: relative;
+      width: 100%;
+      height: 0;
+      padding-bottom: 100%;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-md);
+      user-select: none;
+      touch-action: none;
+    }
+    .bb-board {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      width: 100%;
+      height: 100%;
+    }
+    .bb-sq {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .bb-sq.light {
+      background: #f0d9b5;
+    }
+    .bb-sq.dark {
+      background: #b58863;
+    }
+    .bb-sq.last.light {
+      background: #cdd26a;
+    }
+    .bb-sq.last.dark {
+      background: #aaa23a;
+    }
+    .bb-sq.sel.light {
+      background: #829769;
+    }
+    .bb-sq.sel.dark {
+      background: #646f40;
+    }
+    .bb-sq.in-check {
+      background: radial-gradient(
+        ellipse at center,
+        rgba(255, 0, 0, 0.9) 0%,
+        rgba(231, 0, 0, 0.6) 40%,
+        rgba(169, 0, 0, 0) 85%
+      );
+    }
+    .bb-piece {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .bb-coord {
+      position: absolute;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .bb-coord.rank {
+      top: 2px;
+      left: 3px;
+    }
+    .bb-coord.file {
+      bottom: 2px;
+      right: 3px;
+    }
+    .bb-sq.light .bb-coord {
+      color: #b58863;
+    }
+    .bb-sq.dark .bb-coord {
+      color: #f0d9b5;
+    }
+    .bb-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 28%;
+      height: 28%;
+      border-radius: 50%;
+      background: rgba(20, 85, 30, 0.45);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .bb-ring {
+      position: absolute;
+      inset: 6%;
+      border-radius: 50%;
+      border: 4px solid rgba(20, 85, 30, 0.45);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .bb-promo-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .bb-promo-overlay[hidden] {
+      display: none;
+    }
+    .bb-promo-modal {
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+    }
+    .bb-promo-btn {
+      width: 52px;
+      height: 52px;
+      padding: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .bb-promo-btn:hover {
+      border-color: var(--accent);
+    }
+    .bb-promo-btn img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .bb-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    .bb-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .bb-status {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .bb-btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .bb-btn {
+      flex: 1;
+      min-width: 72px;
+      padding: 0.45rem 0.6rem;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .bb-btn:hover {
+      border-color: var(--accent);
+    }
+    .bb-btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .bb-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .bb-field-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .bb-field select,
+    .bb-field input[type='range'] {
+      width: 100%;
+    }
+    .bb-field select {
+      padding: 0.4rem 0.5rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 0.82rem;
+    }
+    .bb-chk {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .bb-sec-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .bb-link-btn {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 0.75rem;
+      cursor: pointer;
+      padding: 0;
+    }
+    .bb-topk {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.82rem;
+    }
+    .bb-muted {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+    .bb-cand-row {
+      display: grid;
+      grid-template-columns: 56px 1fr 42px;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+    .bb-cand-bar-bg {
+      height: 7px;
+      background: var(--surface-subtle);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .bb-cand-bar-fg {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 4px;
+    }
+    .bb-moves {
+      font-size: 0.78rem;
+      line-height: 1.55;
+      max-height: 150px;
+      overflow-y: auto;
+      color: var(--text);
+      word-break: break-word;
+    }
+  </style>
+
+  <script>
+    import { Chess } from 'chess.js';
+    import { BrunoBotEngine, type TopMove } from '../../lib/brunobotEngine';
+
+    const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const PIECE_SVG: Record<string, string> = {
+      wp: 'wP', wn: 'wN', wb: 'wB', wr: 'wR', wq: 'wQ', wk: 'wK',
+      bp: 'bP', bn: 'bN', bb: 'bB', br: 'bR', bq: 'bQ', bk: 'bK',
+    };
+
+    const engine = new BrunoBotEngine();
+    const chess = new Chess();
+
+    let playerColor: 'w' | 'b' = 'w';
+    let selectedSq: string | null = null;
+    let thinking = false;
+    let lastMove: { from: string; to: string } | null = null;
+    let wdlWhite: [number, number, number] = [0.34, 0.32, 0.34];
+    let lastTopk: TopMove[] = [];
+    let lastElapsedMs: number | null = null;
+    let pendingPromo: { from: string; to: string } | null = null;
+
+    const boardEl = document.getElementById('board')!;
+    const statusEl = document.getElementById('gameStatus')!;
+    const loaderEl = document.getElementById('bbLoader')!;
+    const loadTextEl = document.getElementById('bbLoadText')!;
+    const loadPctEl = document.getElementById('bbLoadPct')!;
+    const loadBarEl = document.getElementById('bbLoadBar')!;
+    const eloSlider = document.getElementById('eloSlider') as HTMLInputElement;
+    const eloVal = document.getElementById('eloVal')!;
+    const simSelect = document.getElementById('simSelect') as HTMLSelectElement;
+    const openVarChk = document.getElementById('openVarChk') as HTMLInputElement;
+    const topkBox = document.getElementById('topkBox')!;
+    const latencyTxt = document.getElementById('latencyTxt')!;
+    const movesBox = document.getElementById('movesBox')!;
+    const promoOverlay = document.getElementById('promoOverlay')!;
+    const promoModal = document.getElementById('promoModal')!;
+
+    function getElo(): number {
+      return Number(eloSlider.value);
+    }
+
+    function getSims(): number {
+      return Number(simSelect.value);
+    }
+
+    function findKingSquare(color: 'w' | 'b'): string | null {
+      const b = chess.board();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (p && p.type === 'k' && p.color === color) {
+            return FILES[c] + String(8 - r);
+          }
+        }
+      }
+      return null;
+    }
+
+    function renderEvalBar() {
+      const flipped = playerColor === 'b';
+      const whiteScorePct = Math.max(4, Math.min(96, Math.round((wdlWhite[2] + 0.5 * wdlWhite[1]) * 100)));
+      const topFill = document.getElementById('evalTop')!;
+      const botFill = document.getElementById('evalBot')!;
+      const topLbl = document.getElementById('evalTopLbl')!;
+      const botLbl = document.getElementById('evalBotLbl')!;
+
+      if (!flipped) {
+        topFill.style.background = '#2f2d2a';
+        botFill.style.background = '#eceae4';
+        topFill.style.height = `${100 - whiteScorePct}%`;
+        topLbl.style.color = '#eceae4';
+        botLbl.style.color = '#1c1b18';
+        topLbl.textContent = whiteScorePct < 50 ? `${100 - whiteScorePct}%` : '';
+        botLbl.textContent = whiteScorePct >= 50 ? `${whiteScorePct}%` : '';
+      } else {
+        topFill.style.background = '#eceae4';
+        botFill.style.background = '#2f2d2a';
+        topFill.style.height = `${whiteScorePct}%`;
+        topLbl.style.color = '#1c1b18';
+        botLbl.style.color = '#eceae4';
+        topLbl.textContent = whiteScorePct >= 50 ? `${whiteScorePct}%` : '';
+        botLbl.textContent = whiteScorePct < 50 ? `${100 - whiteScorePct}%` : '';
+      }
+    }
+
+    function renderTopk() {
+      latencyTxt.textContent = lastElapsedMs !== null ? `${lastElapsedMs} ms` : '';
+      if (!lastTopk.length) {
+        topkBox.innerHTML = '<span class="bb-muted">Make a move to see candidate probabilities.</span>';
+        return;
+      }
+      topkBox.innerHTML = '';
+      for (const item of lastTopk) {
+        const pct = Math.round(item.prob * 100);
+        const row = document.createElement('div');
+        row.className = 'bb-cand-row';
+        row.innerHTML = `
+          <span><b>${item.san}</b></span>
+          <div class="bb-cand-bar-bg"><div class="bb-cand-bar-fg" style="width:${pct}%"></div></div>
+          <span style="text-align:right">${pct}%</span>
+        `;
+        topkBox.appendChild(row);
+      }
+    }
+
+    function renderMoves() {
+      const hist = chess.history();
+      if (!hist.length) {
+        movesBox.textContent = '—';
+        return;
+      }
+      const parts: string[] = [];
+      for (let i = 0; i < hist.length; i += 2) {
+        const num = i / 2 + 1;
+        parts.push(i + 1 < hist.length ? `${num}. ${hist[i]} ${hist[i + 1]}` : `${num}. ${hist[i]}`);
+      }
+      movesBox.textContent = parts.join(' ');
+      movesBox.scrollTop = movesBox.scrollHeight;
+    }
+
+    function updateStatus() {
+      if (!engine.isReady) return;
+      if (chess.isCheckmate()) {
+        const winner = chess.turn() === 'w' ? 'Black' : 'White';
+        statusEl.textContent = `Checkmate — ${winner} wins!`;
+      } else if (chess.isStalemate()) {
+        statusEl.textContent = 'Draw by stalemate.';
+      } else if (chess.isThreefoldRepetition()) {
+        statusEl.textContent = 'Draw by threefold repetition.';
+      } else if (chess.isInsufficientMaterial()) {
+        statusEl.textContent = 'Draw by insufficient material.';
+      } else if (chess.isDraw()) {
+        statusEl.textContent = 'Draw.';
+      } else if (thinking) {
+        statusEl.textContent = `BrunoBot (${getElo()}) thinking…`;
+      } else if (chess.turn() === playerColor) {
+        statusEl.textContent = chess.inCheck() ? 'Your move (in check!)' : 'Your move.';
+      } else {
+        statusEl.textContent = `BrunoBot (${getElo()}) to move…`;
+      }
+    }
+
+    function renderBoard() {
+      const flipped = playerColor === 'b';
+      document.getElementById('topName')!.textContent = `BrunoBot (${getElo()})`;
+      document.getElementById('topTag')!.textContent = flipped ? 'White' : 'Black';
+      document.getElementById('botName')!.textContent = 'You';
+      document.getElementById('botTag')!.textContent = flipped ? 'Black' : 'White';
+
+      const b = chess.board();
+      const checkSq = chess.inCheck() ? findKingSquare(chess.turn()) : null;
+      const targets = new Map<string, boolean>(); // sq -> isCapture
+      if (selectedSq && !thinking && chess.turn() === playerColor && !chess.isGameOver()) {
+        for (const m of chess.moves({ square: selectedSq as any, verbose: true })) {
+          targets.set(m.to, Boolean(m.captured));
+        }
+      }
+
+      boardEl.innerHTML = '';
+      for (let vr = 0; vr < 8; vr++) {
+        for (let vc = 0; vc < 8; vc++) {
+          const r = flipped ? 7 - vr : vr;
+          const c = flipped ? 7 - vc : vc;
+          const sqName = FILES[c] + String(8 - r);
+          const isLight = (r + c) % 2 === 0;
+
+          const sq = document.createElement('div');
+          sq.className = 'bb-sq ' + (isLight ? 'light' : 'dark');
+          if (lastMove && (sqName === lastMove.from || sqName === lastMove.to)) sq.classList.add('last');
+          if (sqName === selectedSq) sq.classList.add('sel');
+          if (sqName === checkSq) sq.classList.add('in-check');
+
+          if (vc === 0) {
+            const rk = document.createElement('span');
+            rk.className = 'bb-coord rank';
+            rk.textContent = String(8 - r);
+            sq.appendChild(rk);
+          }
+          if (vr === 7) {
+            const fl = document.createElement('span');
+            fl.className = 'bb-coord file';
+            fl.textContent = FILES[c];
+            sq.appendChild(fl);
+          }
+
+          const piece = b[r][c];
+          if (piece) {
+            const img = document.createElement('img');
+            img.className = 'bb-piece';
+            img.src = `/pieces/${PIECE_SVG[piece.color + piece.type]}.svg`;
+            img.alt = piece.color + piece.type;
+            sq.appendChild(img);
+          }
+
+          if (targets.has(sqName)) {
+            const ind = document.createElement('div');
+            ind.className = targets.get(sqName) ? 'bb-ring' : 'bb-dot';
+            sq.appendChild(ind);
+          }
+
+          sq.addEventListener('click', () => onSquareClick(sqName));
+          boardEl.appendChild(sq);
+        }
+      }
+
+      renderEvalBar();
+      renderTopk();
+      renderMoves();
+      updateStatus();
+    }
+
+    function showPromoDialog(from: string, to: string) {
+      pendingPromo = { from, to };
+      promoModal.innerHTML = '';
+      for (const pr of ['q', 'r', 'b', 'n'] as const) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bb-promo-btn';
+        btn.innerHTML = `<img src="/pieces/${PIECE_SVG[playerColor + pr]}.svg" alt="${pr}" />`;
+        btn.onclick = () => {
+          promoOverlay.hidden = true;
+          const p = pendingPromo;
+          pendingPromo = null;
+          if (p) commitUserMove(p.from, p.to, pr);
+        };
+        promoModal.appendChild(btn);
+      }
+      promoOverlay.hidden = false;
+    }
+
+    async function commitUserMove(from: string, to: string, promotion?: string) {
+      const mv = chess.move({ from, to, promotion });
+      if (!mv) return;
+      selectedSq = null;
+      lastMove = { from: mv.from, to: mv.to };
+      renderBoard();
+      if (!chess.isGameOver()) {
+        await triggerBotMove();
+      }
+    }
+
+    function onSquareClick(sqName: string) {
+      if (!engine.isReady || thinking || chess.isGameOver() || chess.turn() !== playerColor) return;
+
+      if (selectedSq) {
+        const matching = chess
+          .moves({ square: selectedSq as any, verbose: true })
+          .filter((m) => m.to === sqName);
+        if (matching.length > 0) {
+          if (matching.some((m) => m.promotion)) {
+            showPromoDialog(selectedSq, sqName);
+          } else {
+            commitUserMove(selectedSq, sqName);
+          }
+          return;
+        }
+      }
+
+      const p = chess.get(sqName as any);
+      if (p && p.color === playerColor) {
+        selectedSq = selectedSq === sqName ? null : sqName;
+      } else {
+        selectedSq = null;
+      }
+      renderBoard();
+    }
+
+    async function triggerBotMove() {
+      if (!engine.isReady || chess.isGameOver() || chess.turn() === playerColor) return;
+      thinking = true;
+      updateStatus();
+      await new Promise((r) => setTimeout(r, 15));
+
+      try {
+        const ply = chess.history().length;
+        const temp = openVarChk.checked && ply < 6 ? 0.6 : 0.0;
+        const res = await engine.pickMove(chess, getElo(), getSims(), temp);
+        const mv = chess.move({
+          from: res.uci.slice(0, 2),
+          to: res.uci.slice(2, 4),
+          promotion: res.uci.length > 4 ? res.uci[4] : undefined,
+        });
+        if (mv) {
+          lastMove = { from: mv.from, to: mv.to };
+        }
+        lastTopk = res.topk;
+        lastElapsedMs = res.elapsedMs;
+        if (!chess.isGameOver()) {
+          const post = await engine.evaluate(chess, getElo());
+          wdlWhite = post.wdlWhite;
+        } else {
+          wdlWhite = res.wdlWhite;
+        }
+      } catch (err) {
+        statusEl.textContent = `Engine error: ${err instanceof Error ? err.message : String(err)}`;
+      } finally {
+        thinking = false;
+        renderBoard();
+      }
+    }
+
+    async function startNewGame(color: 'w' | 'b') {
+      if (thinking) return;
+      playerColor = color;
+      chess.reset();
+      selectedSq = null;
+      lastMove = null;
+      lastTopk = [];
+      lastElapsedMs = null;
+      wdlWhite = [0.34, 0.32, 0.34];
+      promoOverlay.hidden = true;
+      renderBoard();
+      if (playerColor === 'b' && engine.isReady) {
+        await triggerBotMove();
+      }
+    }
+
+    eloSlider.addEventListener('input', () => {
+      eloVal.textContent = eloSlider.value;
+      document.getElementById('topName')!.textContent = `BrunoBot (${getElo()})`;
+    });
+    document.getElementById('btnNewWhite')!.addEventListener('click', () => startNewGame('w'));
+    document.getElementById('btnNewBlack')!.addEventListener('click', () => startNewGame('b'));
+    document.getElementById('btnUndo')!.addEventListener('click', () => {
+      if (thinking || chess.history().length === 0) return;
+      chess.undo();
+      if (chess.turn() !== playerColor && chess.history().length > 0) {
+        chess.undo();
+      }
+      const hist = chess.history({ verbose: true });
+      const prev = hist[hist.length - 1];
+      lastMove = prev ? { from: prev.from, to: prev.to } : null;
+      selectedSq = null;
+      renderBoard();
+    });
+    document.getElementById('btnCopyPgn')!.addEventListener('click', async () => {
+      const pgn = chess.pgn();
+      if (!pgn) return;
+      await navigator.clipboard.writeText(pgn);
+      const btn = document.getElementById('btnCopyPgn')!;
+      btn.textContent = 'Copied!';
+      setTimeout(() => (btn.textContent = 'Copy PGN'), 1200);
+    });
+
+    // Initial render + load ONNX model
+    renderBoard();
+    engine
+      .init((p) => {
+        loadPctEl.textContent = `${p.pct}%`;
+        loadBarEl.style.width = `${p.pct}%`;
+        if (p.phase === 'cache') {
+          loadTextEl.textContent = 'Loading BrunoBot from browser cache…';
+        } else if (p.phase === 'downloading') {
+          const mb = (p.loadedBytes / 1e6).toFixed(1);
+          const tot = (p.totalBytes / 1e6).toFixed(1);
+          loadTextEl.textContent = `Downloading BrunoBot V3 INT8 (${mb} / ${tot} MB)…`;
+        } else if (p.phase === 'initializing') {
+          loadTextEl.textContent = 'Compiling ONNX WASM session…';
+        } else if (p.phase === 'ready') {
+          loaderEl.classList.add('hidden');
+        }
+      })
+      .then(() => {
+        updateStatus();
+      })
+      .catch((err) => {
+        loadTextEl.textContent = `Failed to load model: ${err instanceof Error ? err.message : String(err)}`;
+        statusEl.textContent = 'Model failed to load.';
+      });
+  </script>
+</BaseLayout>
